@@ -623,6 +623,70 @@ test("creates, labels, activates, and deletes a manual connection", async ({
   await rootCard.getByText("Context", { exact: true }).click();
 
   await edgeEditorButton.click();
-  await page.getByRole("button", { name: "Delete" }).click();
+  await page
+    .getByTestId("connection-editor-popover")
+    .getByRole("button", { name: "Delete", exact: true })
+    .click();
   await expect(manualEdge).toHaveCount(0);
+});
+
+test("deletes a middle card and merges its branches and connections", async ({
+  page,
+}) => {
+  await page.goto("/");
+  const rootInput = page.getByTestId("root-input");
+  await rootInput.fill("Create a chain I can simplify.");
+  await rootInput.press("Enter");
+
+  const cards = page.locator("[data-testid^='turn-card-']");
+  const rootCard = cards.nth(0);
+  const rootResponse = rootCard.locator("[data-response-body]");
+  await expect(rootResponse).toContainText("local context anchor");
+  await selectPhrase(page, rootResponse, "local context anchor");
+  await submitBranch(page, "This is the middle card.");
+
+  const middleCard = cards.nth(1);
+  const middleResponse = middleCard.locator("[data-response-body]");
+  await expect(middleResponse).toContainText("compact statement of intent");
+  await selectPhrase(page, middleResponse, "compact statement of intent");
+  await submitBranch(page, "This descendant must survive.");
+
+  await expect(cards).toHaveCount(3);
+  const leafCard = cards.nth(2);
+  const leafCardTestId = await leafCard.getAttribute("data-testid");
+  if (!leafCardTestId) {
+    throw new Error("Leaf card has no stable test id.");
+  }
+  await dragConnection(page, rootCard, middleCard);
+  await dragConnection(page, middleCard, leafCard);
+  await expect(
+    page.locator(
+      "[data-testid^='manual-edge-']:not([data-testid^='manual-edge-hit-'])",
+    ),
+  ).toHaveCount(2);
+  await expect(
+    page.getByText("Select any phrase to branch", { exact: true }),
+  ).toHaveCount(0);
+
+  await middleCard.getByTestId(/^delete-turn-/).click();
+  await expect(page.getByTestId("delete-turn-dialog")).toBeVisible();
+  await expect(page.getByTestId("delete-turn-dialog")).toContainText(
+    "merged into the surrounding graph",
+  );
+  await page.getByTestId("confirm-delete-turn").click();
+
+  await expect(cards).toHaveCount(2);
+  await expect(page.getByText("This is the middle card.")).toHaveCount(0);
+  const survivingLeafCard = page.getByTestId(leafCardTestId);
+  await expect(survivingLeafCard).toContainText(
+    "This descendant must survive.",
+  );
+  await expect(
+    survivingLeafCard.getByText("Depth 1", { exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.locator(
+      "[data-testid^='manual-edge-']:not([data-testid^='manual-edge-hit-'])",
+    ),
+  ).toHaveCount(1);
 });

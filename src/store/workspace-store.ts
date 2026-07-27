@@ -45,6 +45,7 @@ interface WorkspaceActions {
     label: string,
   ) => void;
   deleteNodeConnection: (connectionId: string) => void;
+  deleteTurn: (turnId: string) => void;
   moveTurn: (turnId: string, position: CanvasPosition) => void;
   resetWorkspace: () => void;
 }
@@ -105,6 +106,69 @@ function errorMessage(error: unknown): string {
   return error instanceof Error
     ? error.message
     : "The hardcoded response could not be generated.";
+}
+
+function mergeConnectionLabels(
+  incoming: NodeConnection,
+  outgoing: NodeConnection,
+): string | undefined {
+  const labels = [incoming.label, outgoing.label].filter(
+    (label): label is string => Boolean(label),
+  );
+  const uniqueLabels = [...new Set(labels)];
+  return uniqueLabels.length > 0 ? uniqueLabels.join(" → ") : undefined;
+}
+
+function recalculateTurnDepths(
+  turns: Record<string, Turn>,
+  relationships: Record<string, Relationship>,
+): Record<string, Turn> {
+  const turnByQuestionId = new Map(
+    Object.values(turns).map((turn) => [turn.questionId, turn]),
+  );
+  const turnByResponseId = new Map(
+    Object.values(turns).map((turn) => [turn.responseId, turn]),
+  );
+  const parentByTurnId = new Map<string, string>();
+
+  for (const relationship of Object.values(relationships)) {
+    if (relationship.kind !== "branch_from") {
+      continue;
+    }
+
+    const child = turnByQuestionId.get(relationship.targetMessageId);
+    const parent = turnByResponseId.get(relationship.sourceMessageId);
+    if (child && parent && child.id !== parent.id) {
+      parentByTurnId.set(child.id, parent.id);
+    }
+  }
+
+  const depthCache = new Map<string, number>();
+  function resolveDepth(turnId: string, path = new Set<string>()): number {
+    const cached = depthCache.get(turnId);
+    if (cached !== undefined) {
+      return cached;
+    }
+
+    const parentId = parentByTurnId.get(turnId);
+    if (!parentId || path.has(turnId)) {
+      depthCache.set(turnId, 0);
+      return 0;
+    }
+
+    const nextPath = new Set(path);
+    nextPath.add(turnId);
+    const depth = resolveDepth(parentId, nextPath) + 1;
+    depthCache.set(turnId, depth);
+    return depth;
+  }
+
+  return Object.fromEntries(
+    Object.values(turns).map((turn) => [
+      turn.id,
+      { ...turn, depth: resolveDepth(turn.id) },
+    ]),
+  );
 }
 
 export const useWorkspaceStore = create<WorkspaceState>((set, get) => ({
@@ -378,6 +442,158 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => ({
       const connections = { ...state.connections };
       delete connections[connectionId];
       return { connections };
+    });
+  },
+
+  deleteTurn: (turnId) => {
+    set((state) => {
+      const deletedTurn = state.turns[turnId];
+      if (!deletedTurn) {
+        return state;
+      }
+
+      const incomingBranch = Object.values(state.relationships).find(
+        (relationship) =>
+          relationship.kind === "branch_from" &&
+          relationship.targetMessageId === deletedTurn.questionId,
+      );
+      const parentTurn = incomingBranch
+        ? Object.values(state.turns).find(
+            (turn) => turn.responseId === incomingBranch.sourceMessageId,
+          )
+        : undefined;
+
+      const relationships: Record<string, Relationship> = {};
+      for (const relationship of Object.values(state.relationships)) {
+        if (
+          relationship.sourceMessageId === deletedTurn.questionId ||
+          relationship.targetMessageId === deletedTurn.responseId ||
+          relationship.targetMessageId === deletedTurn.questionId
+        ) {
+          continue;
+        }
+
+        if (
+          relationship.kind === "branch_from" &&
+          relationship.sourceMessageId === deletedTurn.responseId
+        ) {
+          if (!parentTurn) {
+            continue;
+          }
+
+          const mergedRelationship: Relationship = {
+            ...relationship,
+            sourceMessageId: parentTurn.responseId,
+          };
+          if (incomingBranch?.anchor) {
+            mergedRelationship.anchor = incomingBranch.anchor;
+          } else {
+            delete mergedRelationship.anchor;
+          }
+          relationships[mergedRelationship.id] = mergedRelationship;
+          continue;
+        }
+
+        if (relationship.sourceMessageId === deletedTurn.responseId) {
+          continue;
+        }
+
+        relationships[relationship.id] = relationship;
+      }
+
+      const incomingConnections = Object.values(state.connections).filter(
+        (connection) => connection.targetTurnId === turnId,
+      );
+      const outgoingConnections = Object.values(state.connections).filter(
+        (connection) => connection.sourceTurnId === turnId,
+      );
+      const connections = Object.fromEntries(
+        Object.values(state.connections)
+          .filter(
+            (connection) =>
+              connection.sourceTurnId !== turnId &&
+              connection.targetTurnId !== turnId,
+          )
+          .map((connection) => [connection.id, connection]),
+      );
+      const connectionByPair = new Map(
+        Object.values(connections).map((connection) => [
+          `${connection.sourceTurnId}:${connection.targetTurnId}`,
+          connection,
+        ]),
+      );
+
+      for (const incoming of incomingConnections) {
+        for (const outgoing of outgoingConnections) {
+          const sourceTurnId = incoming.sourceTurnId;
+          const targetTurnId = outgoing.targetTurnId;
+          if (
+            sourceTurnId === targetTurnId ||
+            sourceTurnId === turnId ||
+            targetTurnId === turnId ||
+            !state.turns[sourceTurnId] ||
+            !state.turns[targetTurnId]
+          ) {
+            continue;
+          }
+
+          const pairKey = `${sourceTurnId}:${targetTurnId}`;
+          const existing = connectionByPair.get(pairKey);
+          const mergedLabel = mergeConnectionLabels(incoming, outgoing);
+          const contextActive =
+            incoming.contextActive && outgoing.contextActive;
+
+          if (existing) {
+            const updated: NodeConnection = {
+              ...existing,
+              contextActive: existing.contextActive || contextActive,
+              ...(existing.label || !mergedLabel
+                ? {}
+                : { label: mergedLabel }),
+            };
+            connections[updated.id] = updated;
+            connectionByPair.set(pairKey, updated);
+            continue;
+          }
+
+          const mergedConnection: NodeConnection = {
+            id: createId("connection"),
+            sourceTurnId,
+            targetTurnId,
+            sourceAnchor: incoming.sourceAnchor,
+            targetAnchor: outgoing.targetAnchor,
+            ...(mergedLabel ? { label: mergedLabel } : {}),
+            contextActive,
+            createdAt: Date.now(),
+          };
+          connections[mergedConnection.id] = mergedConnection;
+          connectionByPair.set(pairKey, mergedConnection);
+        }
+      }
+
+      const messages = { ...state.messages };
+      delete messages[deletedTurn.questionId];
+      delete messages[deletedTurn.responseId];
+
+      const turns = { ...state.turns };
+      delete turns[turnId];
+      const turnOrder = state.turnOrder.filter((id) => id !== turnId);
+
+      return {
+        messages,
+        relationships,
+        connections,
+        turns: recalculateTurnDepths(turns, relationships),
+        turnOrder,
+        branchDraft:
+          state.branchDraft?.sourceTurnId === turnId
+            ? null
+            : state.branchDraft,
+        lastCreatedTurnId:
+          state.lastCreatedTurnId === turnId
+            ? (turnOrder.at(-1) ?? null)
+            : state.lastCreatedTurnId,
+      };
     });
   },
 

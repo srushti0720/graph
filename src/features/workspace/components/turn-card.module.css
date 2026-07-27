@@ -63,6 +63,43 @@
   text-transform: uppercase;
 }
 
+.cardActions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.deleteTrigger {
+  display: grid;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  background: transparent;
+  color: #92988f;
+  cursor: pointer;
+  opacity: 0.58;
+  place-items: center;
+  transition:
+    color 130ms ease,
+    background-color 130ms ease,
+    border-color 130ms ease,
+    opacity 130ms ease,
+    transform 130ms var(--ease-out);
+}
+
+.deleteTrigger:focus-visible {
+  border-color: rgba(145, 69, 55, 0.34);
+  outline: 2px solid rgba(145, 69, 55, 0.15);
+  outline-offset: 1px;
+  opacity: 1;
+}
+
+.deleteTrigger:active {
+  transform: scale(0.96);
+}
+
 .question p {
   margin: 9px 0 0;
   color: #282c27;
@@ -152,6 +189,7 @@
 }
 
 .footer {
+  justify-content: flex-end;
   min-height: 37px;
   padding: 0 21px;
   border-top: 1px solid rgba(31, 35, 30, 0.08);
@@ -159,6 +197,101 @@
   font-size: 9px;
   letter-spacing: 0.015em;
   user-select: none;
+}
+
+.deleteBackdrop {
+  position: fixed;
+  z-index: 90;
+  inset: 0;
+  background: rgba(28, 31, 27, 0.28);
+  opacity: 1;
+  transition: opacity 160ms ease;
+}
+
+.deleteBackdrop[data-starting-style],
+.deleteBackdrop[data-ending-style] {
+  opacity: 0;
+}
+
+.deleteViewport {
+  position: fixed;
+  z-index: 91;
+  inset: 0;
+  display: grid;
+  padding: 20px;
+  place-items: center;
+}
+
+.deleteDialog {
+  width: min(380px, calc(100vw - 40px));
+  padding: 22px;
+  border: 1px solid rgba(31, 35, 30, 0.14);
+  border-radius: 18px;
+  background: #fbfcf9;
+  box-shadow: 0 24px 70px rgba(31, 35, 30, 0.22);
+  color: #30352f;
+  opacity: 1;
+  transform: scale(1);
+  transition:
+    opacity 160ms ease,
+    transform 180ms var(--ease-out);
+}
+
+.deleteDialog[data-starting-style],
+.deleteDialog[data-ending-style] {
+  opacity: 0;
+  transform: scale(0.97);
+}
+
+.deleteDialog h2 {
+  margin: 0;
+  font-size: 16px;
+  letter-spacing: -0.02em;
+}
+
+.deleteDialog p {
+  margin: 9px 0 0;
+  color: #6f766d;
+  font-size: 12px;
+  line-height: 1.55;
+}
+
+.deleteDialogActions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 20px;
+}
+
+.cancelDeleteButton,
+.confirmDeleteButton {
+  min-height: 34px;
+  padding: 0 12px;
+  border-radius: 9px;
+  cursor: pointer;
+  font-size: 11px;
+  font-weight: 650;
+  transition:
+    background-color 130ms ease,
+    border-color 130ms ease,
+    transform 130ms var(--ease-out);
+}
+
+.cancelDeleteButton {
+  border: 1px solid rgba(31, 35, 30, 0.13);
+  background: #fff;
+  color: #555c53;
+}
+
+.confirmDeleteButton {
+  border: 1px solid #8e4c40;
+  background: #965447;
+  color: #fff;
+}
+
+.cancelDeleteButton:active,
+.confirmDeleteButton:active {
+  transform: scale(0.97);
 }
 
 .footer span:last-child:not(:first-child) {
@@ -501,6 +634,23 @@
 @media (hover: hover) and (pointer: fine) {
   .card:hover {
     border-color: rgba(31, 35, 30, 0.2);
+  }
+
+  .deleteTrigger:hover {
+    border-color: rgba(145, 69, 55, 0.16);
+    background: rgba(145, 69, 55, 0.07);
+    color: #8a4b40;
+    opacity: 1;
+  }
+
+  .cancelDeleteButton:hover {
+    border-color: rgba(31, 35, 30, 0.24);
+    background: #f6f7f3;
+  }
+
+  .confirmDeleteButton:hover {
+    border-color: #7f3f34;
+    background: #88483d;
   }
 
 }

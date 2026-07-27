@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 
+import { buildAnswerContext } from "@/domain/graph/context";
 import type { SelectionAnchor, ViewportRect } from "@/domain/graph/types";
 import { useWorkspaceStore } from "@/store/workspace-store";
 
@@ -166,5 +167,153 @@ describe("workspace store", () => {
     useWorkspaceStore.getState().deleteNodeConnection(connectionId!);
     connection = useWorkspaceStore.getState().connections[connectionId!];
     expect(connection).toBeUndefined();
+  });
+
+  it("deletes a turn by merging its branch context and manual connections", async () => {
+    const rootTurnId = await useWorkspaceStore
+      .getState()
+      .askRoot("Build a chain that can be merged.");
+    const rootTurn = useWorkspaceStore.getState().turns[rootTurnId!];
+    const rootResponse =
+      useWorkspaceStore.getState().messages[rootTurn.responseId];
+    const rootQuote = "local context anchor";
+    const rootStart = rootResponse.content.indexOf(rootQuote);
+
+    useWorkspaceStore.getState().openBranchDraft(
+      rootTurn.id,
+      {
+        sourceResponseId: rootResponse.id,
+        startOffset: rootStart,
+        endOffset: rootStart + rootQuote.length,
+        exactQuote: rootQuote,
+      },
+      ANCHOR_RECT,
+    );
+    useWorkspaceStore
+      .getState()
+      .updateBranchQuestion("This middle card will be deleted.");
+    const middleTurnId = await useWorkspaceStore
+      .getState()
+      .submitBranchDraft();
+    const middleTurn =
+      useWorkspaceStore.getState().turns[middleTurnId!];
+    const middleResponse =
+      useWorkspaceStore.getState().messages[middleTurn.responseId];
+    const middleQuote = "compact statement of intent";
+    const middleStart = middleResponse.content.indexOf(middleQuote);
+
+    useWorkspaceStore.getState().openBranchDraft(
+      middleTurn.id,
+      {
+        sourceResponseId: middleResponse.id,
+        startOffset: middleStart,
+        endOffset: middleStart + middleQuote.length,
+        exactQuote: middleQuote,
+      },
+      ANCHOR_RECT,
+    );
+    useWorkspaceStore
+      .getState()
+      .updateBranchQuestion("Keep this descendant.");
+    const leafTurnId = await useWorkspaceStore
+      .getState()
+      .submitBranchDraft();
+
+    const incomingConnectionId = useWorkspaceStore
+      .getState()
+      .createNodeConnection(rootTurn.id, middleTurn.id);
+    const outgoingConnectionId = useWorkspaceStore
+      .getState()
+      .createNodeConnection(middleTurn.id, leafTurnId!);
+    useWorkspaceStore
+      .getState()
+      .updateNodeConnectionLabel(incomingConnectionId!, "supports");
+    useWorkspaceStore
+      .getState()
+      .updateNodeConnectionLabel(outgoingConnectionId!, "extends");
+    useWorkspaceStore
+      .getState()
+      .toggleNodeConnection(incomingConnectionId!);
+    useWorkspaceStore
+      .getState()
+      .toggleNodeConnection(outgoingConnectionId!);
+
+    useWorkspaceStore.getState().deleteTurn(middleTurn.id);
+
+    const state = useWorkspaceStore.getState();
+    const leafTurn = state.turns[leafTurnId!];
+    expect(state.turnOrder).toEqual([rootTurn.id, leafTurn.id]);
+    expect(state.turns[middleTurn.id]).toBeUndefined();
+    expect(state.messages[middleTurn.questionId]).toBeUndefined();
+    expect(state.messages[middleTurn.responseId]).toBeUndefined();
+    expect(leafTurn.depth).toBe(1);
+
+    const mergedBranch = Object.values(state.relationships).find(
+      (relationship) =>
+        relationship.kind === "branch_from" &&
+        relationship.targetMessageId === leafTurn.questionId,
+    );
+    expect(mergedBranch?.sourceMessageId).toBe(rootTurn.responseId);
+    expect(mergedBranch?.anchor?.exactQuote).toBe(rootQuote);
+
+    const mergedConnections = Object.values(state.connections);
+    expect(mergedConnections).toHaveLength(1);
+    expect(mergedConnections[0]).toMatchObject({
+      sourceTurnId: rootTurn.id,
+      targetTurnId: leafTurn.id,
+      label: "supports → extends",
+      contextActive: true,
+    });
+
+    const mergedContext = buildAnswerContext(state, leafTurn.id);
+    expect(mergedContext?.ancestors.map((ancestor) => ancestor.turnId)).toEqual(
+      [rootTurn.id],
+    );
+    expect(mergedContext?.branchOrigin?.selectedPassage).toBe(rootQuote);
+    expect(
+      buildAnswerContext(state, rootTurn.id)?.linkedContext.turns.map(
+        (turn) => turn.turnId,
+      ),
+    ).toEqual([leafTurn.id]);
+  });
+
+  it("promotes branch children to roots when the origin card is deleted", async () => {
+    const rootTurnId = await useWorkspaceStore
+      .getState()
+      .askRoot("Delete this origin.");
+    const rootTurn = useWorkspaceStore.getState().turns[rootTurnId!];
+    const response =
+      useWorkspaceStore.getState().messages[rootTurn.responseId];
+    const quote = "local context anchor";
+    const startOffset = response.content.indexOf(quote);
+
+    useWorkspaceStore.getState().openBranchDraft(
+      rootTurn.id,
+      {
+        sourceResponseId: response.id,
+        startOffset,
+        endOffset: startOffset + quote.length,
+        exactQuote: quote,
+      },
+      ANCHOR_RECT,
+    );
+    useWorkspaceStore
+      .getState()
+      .updateBranchQuestion("Become a new root.");
+    const childTurnId = await useWorkspaceStore
+      .getState()
+      .submitBranchDraft();
+
+    useWorkspaceStore.getState().deleteTurn(rootTurn.id);
+
+    const state = useWorkspaceStore.getState();
+    expect(state.turnOrder).toEqual([childTurnId]);
+    expect(state.turns[childTurnId!].depth).toBe(0);
+    expect(
+      Object.values(state.relationships).filter(
+        (relationship) => relationship.kind === "branch_from",
+      ),
+    ).toHaveLength(0);
+    expect(buildAnswerContext(state, childTurnId!)?.ancestors).toEqual([]);
   });
 });

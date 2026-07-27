@@ -6,6 +6,7 @@ import { rangeToSelectionAnchor } from "@/domain/graph/selection";
 import { getAccent } from "@/features/workspace/accent-palette";
 import type { TurnFlowNode } from "@/features/workspace/flow-types";
 import { useWorkspaceStore } from "@/store/workspace-store";
+import { AlertDialog } from "@base-ui/react/alert-dialog";
 import {
   Handle,
   Position,
@@ -105,6 +106,26 @@ function AnswerSkeleton() {
   );
 }
 
+function TrashIcon() {
+  return (
+    <svg
+      aria-hidden="true"
+      fill="none"
+      height="12"
+      viewBox="0 0 16 16"
+      width="12"
+    >
+      <path
+        d="M3.5 4.5h9M6 4.5V3.25h4V4.5m1.5 0-.45 8.25H4.95L4.5 4.5m2.25 2.25v3.75m2.5-3.75v3.75"
+        stroke="currentColor"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        strokeWidth="1.3"
+      />
+    </svg>
+  );
+}
+
 export function TurnCard({
   id,
   data,
@@ -121,6 +142,7 @@ export function TurnCard({
   const openBranchDraft = useWorkspaceStore(
     (state) => state.openBranchDraft,
   );
+  const deleteTurn = useWorkspaceStore((state) => state.deleteTurn);
   const updateNodeInternals = useUpdateNodeInternals();
 
   const highlights = useMemo<TextHighlight[]>(() => {
@@ -418,9 +440,52 @@ export function TurnCard({
       <header className={clsx(styles.question, "turn-drag-handle")}>
         <div className={styles.questionMeta}>
           <span className={styles.questionLabel}>Question</span>
-          <span className={styles.depthLabel}>
-            {data.depth === 0 ? "Origin" : `Depth ${data.depth}`}
-          </span>
+          <div className={styles.cardActions}>
+            <span className={styles.depthLabel}>
+              {data.depth === 0 ? "Origin" : `Depth ${data.depth}`}
+            </span>
+            <AlertDialog.Root>
+              <AlertDialog.Trigger
+                aria-label="Delete this card"
+                className={clsx(styles.deleteTrigger, "nodrag", "nopan")}
+                data-testid={`delete-turn-${id}`}
+                onClick={(event) => event.stopPropagation()}
+                onPointerDown={(event) => event.stopPropagation()}
+                title="Delete card"
+              >
+                <TrashIcon />
+              </AlertDialog.Trigger>
+              <AlertDialog.Portal>
+                <AlertDialog.Backdrop className={styles.deleteBackdrop} />
+                <AlertDialog.Viewport className={styles.deleteViewport}>
+                  <AlertDialog.Popup
+                    className={styles.deleteDialog}
+                    data-testid="delete-turn-dialog"
+                  >
+                    <AlertDialog.Title>Delete this card?</AlertDialog.Title>
+                    <AlertDialog.Description>
+                      Its branch children and connected context will be merged
+                      into the surrounding graph.
+                    </AlertDialog.Description>
+                    <div className={styles.deleteDialogActions}>
+                      <AlertDialog.Close
+                        className={styles.cancelDeleteButton}
+                      >
+                        Cancel
+                      </AlertDialog.Close>
+                      <AlertDialog.Close
+                        className={styles.confirmDeleteButton}
+                        data-testid="confirm-delete-turn"
+                        onClick={() => deleteTurn(id)}
+                      >
+                        Delete card
+                      </AlertDialog.Close>
+                    </div>
+                  </AlertDialog.Popup>
+                </AlertDialog.Viewport>
+              </AlertDialog.Portal>
+            </AlertDialog.Root>
+          </div>
         </div>
         <p>{data.question.content}</p>
       </header>
@@ -461,7 +526,6 @@ export function TurnCard({
       {data.response.status === "complete" ? (
         <>
           <footer className={clsx(styles.footer, "nodrag", "nopan")}>
-            <span>Select any phrase to branch</span>
             <div className={styles.footerActions}>
               {data.branches.length > 0 ? (
                 <span>

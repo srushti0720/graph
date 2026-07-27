@@ -567,16 +567,6 @@ function WorkspaceCanvas() {
           <PlayDemoButton />
         </Panel>
 
-        <Panel className={styles.guidePanel} position="top-right">
-          <span>Drag to move</span>
-          <i />
-          <span>Scroll to pan</span>
-          <i />
-          <span>Select text to branch</span>
-          <i />
-          <span>Drag card edges to connect</span>
-        </Panel>
-
         <Panel className={styles.countPanel} position="bottom-right">
           <span className={styles.liveDot} />
           {turnOrder.length === 0

@@ -32,7 +32,6 @@
 }
 
 .brandPanel,
-.guidePanel,
 .countPanel {
   display: flex;
   align-items: center;
@@ -117,22 +116,6 @@
   letter-spacing: -0.02em;
 }
 
-.guidePanel {
-  gap: 9px;
-  margin: 21px 22px;
-  font-size: 11px;
-  font-weight: 540;
-  letter-spacing: 0.015em;
-}
-
-.guidePanel i {
-  display: block;
-  width: 3px;
-  height: 3px;
-  border-radius: 50%;
-  background: #a5aba2;
-}
-
 .countPanel {
   gap: 8px;
   margin: 18px;
@@ -183,10 +166,6 @@
 }
 
 @media (max-width: 780px) {
-  .guidePanel {
-    display: none;
-  }
-
   .brandPanel {
     margin: 12px;
   }

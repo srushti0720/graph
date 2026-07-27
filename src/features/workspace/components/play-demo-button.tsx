@@ -6,8 +6,6 @@ import { useWorkspaceStore } from "@/store/workspace-store";
 import clsx from "clsx";
 import styles from "@/features/workspace/components/play-demo-button.module.css";
 
-const REPO_URL = "https://github.com/srushti0720/graph";
-
 function PlayIcon({ size = 9 }: { size?: number }) {
   return (
     <svg
@@ -53,9 +51,13 @@ export function PlayDemoButton({ variant = "panel" }: PlayDemoButtonProps) {
   const resetDemo = useDemoStore((state) => state.reset);
   const resetWorkspace = useWorkspaceStore((state) => state.resetWorkspace);
 
-  // Once a replay ends the canvas holds its final state, so the panel offers the
-  // way back to the start screen instead of another play.
-  if (variant === "panel" && finished) {
+  // The panel stays empty until a replay finishes, and then offers only the way
+  // back to the start screen. Starting a demo is the composer button's job.
+  if (variant === "panel") {
+    if (!finished) {
+      return null;
+    }
+
     return (
       <span className={styles.wrapper}>
         <button
@@ -74,12 +76,10 @@ export function PlayDemoButton({ variant = "panel" }: PlayDemoButtonProps) {
     );
   }
 
-  const isLarge = variant === "large";
-
-  const button = (
+  return (
     <button
-      className={clsx(styles.button, isLarge && styles.large)}
-      data-testid={isLarge ? "play-demo-large" : "play-demo"}
+      className={clsx(styles.button, styles.large)}
+      data-testid="play-demo-large"
       disabled={running}
       onClick={() => void playDemo()}
       type="button"
@@ -87,31 +87,9 @@ export function PlayDemoButton({ variant = "panel" }: PlayDemoButtonProps) {
       {running ? (
         <span className={styles.pulse} aria-hidden="true" />
       ) : (
-        <PlayIcon size={isLarge ? 12 : 9} />
+        <PlayIcon size={12} />
       )}
       {running ? "Playing…" : "Play demo"}
     </button>
-  );
-
-  if (isLarge) {
-    return button;
-  }
-
-  return (
-    <span className={styles.wrapper}>
-      {button}
-      <span className={styles.note}>
-        Recorded answers ·{" "}
-        <a
-          className={styles.noteLink}
-          href={REPO_URL}
-          rel="noreferrer"
-          target="_blank"
-        >
-          clone the repo
-        </a>{" "}
-        to run it with a real model
-      </span>
-    </span>
   );
 }

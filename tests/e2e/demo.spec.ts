@@ -16,7 +16,7 @@ test("sizes the large play button to the composer", async ({ page }) => {
 test("plays the recorded demo into a four-card graph", async ({ page }) => {
   await page.goto("/");
 
-  await page.getByTestId("play-demo").click();
+  await page.getByTestId("play-demo-large").click();
 
   const cards = page.locator("[data-testid^='turn-card-']");
   await expect(cards).toHaveCount(4, { timeout: 60_000 });
@@ -24,7 +24,6 @@ test("plays the recorded demo into a four-card graph", async ({ page }) => {
   // The canvas freezes on its final state; the panel offers the way back.
   const backButton = page.getByTestId("demo-back");
   await expect(backButton).toBeVisible({ timeout: 60_000 });
-  await expect(page.getByTestId("play-demo")).toHaveCount(0);
 
   // The opening question, two follow-ups from it, one follow-up of a follow-up.
   await expect(page.locator("[data-turn-id][data-depth='0']")).toHaveCount(1);

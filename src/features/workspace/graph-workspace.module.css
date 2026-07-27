@@ -1,0 +1,185 @@
+.workspace {
+  position: fixed;
+  inset: 0;
+  background:
+    radial-gradient(circle at 18% 12%, rgba(255, 255, 255, 0.9), transparent 29rem),
+    radial-gradient(circle at 82% 82%, rgba(228, 232, 224, 0.66), transparent 36rem),
+    var(--canvas);
+}
+
+.brandPanel,
+.guidePanel,
+.countPanel {
+  display: flex;
+  align-items: center;
+  color: var(--ink-subtle);
+  pointer-events: none;
+  user-select: none;
+}
+
+.brandPanel {
+  gap: 8px;
+  margin: 18px;
+  padding: 8px 10px 8px 8px;
+  border: 1px solid var(--line);
+  border-radius: 13px;
+  background: var(--surface-raised);
+  box-shadow: 0 6px 22px rgba(27, 31, 26, 0.05);
+  backdrop-filter: blur(18px) saturate(145%);
+}
+
+.logoMark {
+  position: relative;
+  display: block;
+  width: 23px;
+  height: 23px;
+}
+
+.logoMark i {
+  position: absolute;
+  display: block;
+  width: 7px;
+  height: 7px;
+  border: 1.5px solid #4e574c;
+  border-radius: 50%;
+  background: #eef0eb;
+}
+
+.logoMark i:first-child {
+  top: 2px;
+  left: 2px;
+}
+
+.logoMark i:nth-child(2) {
+  top: 8px;
+  right: 1px;
+  width: 9px;
+  height: 9px;
+  background: #4e574c;
+}
+
+.logoMark i:last-child {
+  bottom: 1px;
+  left: 4px;
+}
+
+.logoMark::before,
+.logoMark::after {
+  position: absolute;
+  width: 11px;
+  height: 1.5px;
+  border-radius: 2px;
+  background: #4e574c;
+  content: "";
+  transform-origin: left center;
+}
+
+.logoMark::before {
+  top: 7px;
+  left: 7px;
+  transform: rotate(25deg);
+}
+
+.logoMark::after {
+  bottom: 6px;
+  left: 8px;
+  transform: rotate(-28deg);
+}
+
+.wordmark {
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+}
+
+.version {
+  padding: 2px 5px;
+  border-radius: 5px;
+  background: #eceee9;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.guidePanel {
+  gap: 9px;
+  margin: 21px 22px;
+  font-size: 11px;
+  font-weight: 540;
+  letter-spacing: 0.015em;
+}
+
+.guidePanel i {
+  display: block;
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: #a5aba2;
+}
+
+.countPanel {
+  gap: 8px;
+  margin: 18px;
+  padding: 8px 11px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface-raised);
+  font-size: 11px;
+  font-weight: 520;
+  backdrop-filter: blur(18px) saturate(145%);
+}
+
+.liveDot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #71816e;
+  box-shadow: 0 0 0 3px rgba(113, 129, 110, 0.12);
+}
+
+.controls {
+  gap: 2px;
+  margin: 18px;
+  padding: 4px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 13px;
+  background: var(--surface-raised);
+  box-shadow: 0 6px 22px rgba(27, 31, 26, 0.06);
+  backdrop-filter: blur(18px) saturate(145%);
+}
+
+.controls button {
+  width: 31px;
+  height: 31px;
+  border-radius: 9px;
+}
+
+.srStatus {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+@media (max-width: 780px) {
+  .guidePanel {
+    display: none;
+  }
+
+  .brandPanel {
+    margin: 12px;
+  }
+
+  .countPanel,
+  .controls {
+    margin: 12px;
+  }
+}
+

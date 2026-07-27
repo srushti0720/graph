@@ -44,7 +44,7 @@
 .brandPanel {
   gap: 8px;
   margin: 18px;
-  padding: 8px 10px 8px 8px;
+  padding: 8px 12px 8px 8px;
   border: 1px solid var(--line);
   border-radius: 13px;
   background: var(--surface-raised);
@@ -115,16 +115,6 @@
   font-size: 14px;
   font-weight: 650;
   letter-spacing: -0.02em;
-}
-
-.version {
-  padding: 2px 5px;
-  border-radius: 5px;
-  background: #eceee9;
-  font-size: 9px;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
 }
 
 .guidePanel {

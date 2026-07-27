@@ -403,7 +403,7 @@ test("builds independent branches and a branch of a branch", async ({
   await page.goto("/");
 
   await expect(
-    page.getByRole("heading", { name: "Start with one thought." }),
+    page.getByRole("heading", { name: "Graph based LLM" }),
   ).toBeVisible();
   await page.screenshot({ path: "test-results/v1-empty-state.png" });
   const rootInput = page.getByTestId("root-input");

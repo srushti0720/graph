@@ -23,7 +23,6 @@ import {
 } from "react";
 
 import { getAccent } from "@/features/workspace/accent-palette";
-import { buildAnswerContext } from "@/domain/graph/context";
 import {
   getFacingSides,
   routeNodeConnection,
@@ -37,6 +36,7 @@ import {
   ManualConnectionEdge,
   type ManualConnectionFlowEdge,
 } from "@/features/workspace/components/manual-connection-edge";
+import { PlayDemoButton } from "@/features/workspace/components/play-demo-button";
 import { RootComposer } from "@/features/workspace/components/root-composer";
 import { TurnCard } from "@/features/workspace/components/turn-card";
 import type { TurnFlowNode } from "@/features/workspace/flow-types";
@@ -307,21 +307,8 @@ function WorkspaceCanvas() {
         const turn = turns[turnId];
         const question = turn ? messages[turn.questionId] : undefined;
         const response = turn ? messages[turn.responseId] : undefined;
-        const context = turn
-          ? buildAnswerContext(
-              {
-                messages,
-                relationships,
-                connections,
-                turns,
-                turnOrder,
-              },
-              turn.id,
-              turn.id,
-            )
-          : null;
 
-        if (!turn || !question || !response || !context) {
+        if (!turn || !question || !response) {
           return [];
         }
 
@@ -366,7 +353,6 @@ function WorkspaceCanvas() {
               incomingBranchSide,
               branchDraft:
                 branchDraft?.sourceTurnId === turn.id ? branchDraft : null,
-              context,
               connections: routedManualConnections.filter(
                 (connection) => connection.sourceTurnId === turn.id,
               ),
@@ -388,14 +374,12 @@ function WorkspaceCanvas() {
     [
       branchDraft,
       branchRelationships,
-      connections,
       connectionGesture,
       handleConnectionCancel,
       handleConnectionEnd,
       handleConnectionMove,
       handleConnectionStart,
       messages,
-      relationships,
       routedManualConnections,
       turnOrder,
       turnByQuestionId,
@@ -580,7 +564,7 @@ function WorkspaceCanvas() {
             <i />
           </span>
           <span className={styles.wordmark}>graph</span>
-          <span className={styles.version}>v3</span>
+          <PlayDemoButton />
         </Panel>
 
         <Panel className={styles.guidePanel} position="top-right">

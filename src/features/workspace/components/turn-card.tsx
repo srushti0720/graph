@@ -23,6 +23,7 @@ import {
   useState,
   type PointerEvent as ReactPointerEvent,
 } from "react";
+import { ContextInspector } from "@/features/workspace/components/context-inspector";
 import {
   HighlightedText,
   type TextHighlight,
@@ -173,6 +174,10 @@ export function TurnCard({
 
     return savedHighlights;
   }, [data.branchDraft, data.branches, data.response.id, id]);
+
+  const isStreaming = data.response.status === "generating";
+  const isAwaitingFirstToken =
+    isStreaming && data.response.content.length === 0;
 
   const updateHandlePositions = useCallback(() => {
     const card = cardRef.current;
@@ -505,14 +510,17 @@ export function TurnCard({
           ) : null}
         </div>
 
-        {data.response.status === "generating" ? (
+        {isAwaitingFirstToken ? (
           <AnswerSkeleton />
         ) : (
           <div
             className={styles.responseText}
             data-response-body
             data-response-id={data.response.id}
-            onPointerUp={handleTextSelection}
+            data-streaming={isStreaming || undefined}
+            // Offsets taken mid-stream would anchor into text that is still
+            // growing, so branching only opens once the answer has settled.
+            onPointerUp={isStreaming ? undefined : handleTextSelection}
             ref={answerRef}
           >
             <HighlightedText
@@ -524,122 +532,17 @@ export function TurnCard({
       </section>
 
       {data.response.status === "complete" ? (
-        <>
-          <footer className={clsx(styles.footer, "nodrag", "nopan")}>
-            <div className={styles.footerActions}>
-              {data.branches.length > 0 ? (
-                <span>
-                  {data.branches.length}{" "}
-                  {data.branches.length === 1 ? "branch" : "branches"}
-                </span>
-              ) : null}
-              <details className={styles.contextDetails}>
-                <summary>Context</summary>
-                <div
-                  className={styles.contextPanel}
-                  data-testid={`context-inspector-${id}`}
-                >
-                  <div>
-                    <span>Current question</span>
-                    <p>{data.context.currentQuestion}</p>
-                  </div>
-                  {data.context.branchOrigin ? (
-                    <div>
-                      <span>Selected passage</span>
-                      <blockquote>
-                        “{data.context.branchOrigin.selectedPassage}”
-                      </blockquote>
-                    </div>
-                  ) : null}
-                  <div>
-                    <span>Ancestor path</span>
-                    {data.context.ancestors.length > 0 ? (
-                      <ol>
-                        {data.context.ancestors.map((ancestor) => (
-                          <li key={ancestor.turnId}>
-                            <strong>{ancestor.question}</strong>
-                            <p>{ancestor.response}</p>
-                          </li>
-                        ))}
-                      </ol>
-                    ) : (
-                      <p>Root turn · no ancestors</p>
-                    )}
-                  </div>
-                  <div>
-                    <span>Connections from this turn</span>
-                    {data.connections.length > 0 ? (
-                      <ul className={styles.connectionList}>
-                        {data.connections.map((connection) => (
-                          <li key={connection.id}>
-                            <i data-active={connection.contextActive} />
-                            <span>
-                              {connection.label || "Unlabelled connection"}
-                            </span>
-                            <em>
-                              {connection.contextActive
-                                ? "In context"
-                                : "Inactive"}
-                            </em>
-                          </li>
-                        ))}
-                      </ul>
-                    ) : (
-                      <p>No outgoing connections</p>
-                    )}
-                  </div>
-                  <div>
-                    <span>Recursively linked context</span>
-                    {data.context.linkedContext.turns.length > 0 ? (
-                      <>
-                        <ol>
-                          {data.context.linkedContext.turns.map((linkedTurn) => (
-                            <li key={linkedTurn.turnId}>
-                              <strong>{linkedTurn.question}</strong>
-                              <p>{linkedTurn.response}</p>
-                            </li>
-                          ))}
-                        </ol>
-                        {data.context.linkedContext.connections.length > 0 ? (
-                          <ul className={styles.contextConnectionPath}>
-                            {data.context.linkedContext.connections.map(
-                              (connection) => {
-                                const target =
-                                  data.context.linkedContext.turns.find(
-                                    (turn) =>
-                                      turn.turnId ===
-                                      connection.targetTurnId,
-                                  );
-                                return (
-                                  <li key={connection.connectionId}>
-                                    <span>
-                                      {connection.label || "references"}
-                                    </span>
-                                    <i aria-hidden="true">→</i>
-                                    <strong>
-                                      {target?.question || "Ancestor turn"}
-                                    </strong>
-                                  </li>
-                                );
-                              },
-                            )}
-                          </ul>
-                        ) : null}
-                        {data.context.linkedContext.truncated ? (
-                          <p className={styles.truncatedNotice}>
-                            Limited to the 12 nearest linked turns
-                          </p>
-                        ) : null}
-                      </>
-                    ) : (
-                      <p>No active linked context</p>
-                    )}
-                  </div>
-                </div>
-              </details>
-            </div>
-          </footer>
-        </>
+        <footer className={clsx(styles.footer, "nodrag", "nopan")}>
+          <div className={styles.footerActions}>
+            {data.branches.length > 0 ? (
+              <span>
+                {data.branches.length}{" "}
+                {data.branches.length === 1 ? "branch" : "branches"}
+              </span>
+            ) : null}
+            <ContextInspector turnId={id} connections={data.connections} />
+          </div>
+        </footer>
       ) : null}
 
       {data.branches.flatMap((relationship) => {

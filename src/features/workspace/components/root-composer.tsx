@@ -1,5 +1,7 @@
 "use client";
 
+import { PlayDemoButton } from "@/features/workspace/components/play-demo-button";
+import { useDemoStore } from "@/features/workspace/demo/demo-store";
 import { useWorkspaceStore } from "@/store/workspace-store";
 import { useState, type FormEvent, type KeyboardEvent } from "react";
 import styles from "@/features/workspace/components/root-composer.module.css";
@@ -26,7 +28,12 @@ function SendIcon() {
 
 export function RootComposer() {
   const askRoot = useWorkspaceStore((state) => state.askRoot);
+  const typedRootQuestion = useDemoStore((state) => state.typedRootQuestion);
   const [question, setQuestion] = useState("");
+
+  // While the demo types, it owns the field; otherwise this is a normal input.
+  const isDemoTyping = typedRootQuestion !== null;
+  const value = typedRootQuestion ?? question;
 
   function submitQuestion() {
     const cleanedQuestion = question.trim();
@@ -57,30 +64,33 @@ export function RootComposer() {
   return (
     <section className={styles.emptyState} aria-labelledby="empty-title">
       <div className={styles.intro}>
-        <p className={styles.eyebrow}>A conversation you can move through</p>
-        <h1 id="empty-title">Start with one thought.</h1>
+        <h1 id="empty-title">Graph based LLM</h1>
       </div>
 
-      <form className={styles.composer} onSubmit={handleSubmit}>
-        <textarea
-          aria-label="Ask a question"
-          autoFocus
-          data-testid="root-input"
-          onChange={(event) => setQuestion(event.target.value)}
-          onKeyDown={handleKeyDown}
-          placeholder="What would you like to explore?"
-          rows={1}
-          value={question}
-        />
-        <button
-          aria-label="Send question"
-          className={styles.sendButton}
-          disabled={!question.trim()}
-          type="submit"
-        >
-          <SendIcon />
-        </button>
-      </form>
+      <div className={styles.composerRow}>
+        <PlayDemoButton variant="large" />
+        <form className={styles.composer} onSubmit={handleSubmit}>
+          <textarea
+            aria-label="Ask a question"
+            autoFocus
+            data-testid="root-input"
+            onChange={(event) => setQuestion(event.target.value)}
+            onKeyDown={handleKeyDown}
+            placeholder="What would you like to explore?"
+            readOnly={isDemoTyping}
+            rows={1}
+            value={value}
+          />
+          <button
+            aria-label="Send question"
+            className={styles.sendButton}
+            disabled={!value.trim() || isDemoTyping}
+            type="submit"
+          >
+            <SendIcon />
+          </button>
+        </form>
+      </div>
     </section>
   );
 }

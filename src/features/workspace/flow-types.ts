@@ -1,5 +1,4 @@
 import type {
-  AnswerRequestContext,
   BranchDraft,
   Message,
   NodeConnection,
@@ -14,7 +13,6 @@ export type TurnNodeData = Record<string, unknown> & {
   response: Message;
   branches: Relationship[];
   branchDraft: BranchDraft | null;
-  context: AnswerRequestContext;
   connections: NodeConnection[];
   incomingConnections: NodeConnection[];
   connectionGestureSource: boolean;

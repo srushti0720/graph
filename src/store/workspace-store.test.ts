@@ -1,8 +1,13 @@
 import { beforeEach, describe, expect, it } from "vitest";
 
+import { hardcodedAnswerProvider } from "@/adapters/answers/hardcoded-answer-provider";
+import { setAnswerProvider } from "@/application/answer-provider-registry";
 import { buildAnswerContext } from "@/domain/graph/context";
 import type { SelectionAnchor, ViewportRect } from "@/domain/graph/types";
 import { useWorkspaceStore } from "@/store/workspace-store";
+
+/** Comfortably longer than the store's 50ms delta flush window. */
+const STREAM_FLUSH_WAIT_MS = 80;
 
 const ANCHOR_RECT: ViewportRect = {
   top: 100,
@@ -16,6 +21,9 @@ const ANCHOR_RECT: ViewportRect = {
 };
 
 beforeEach(() => {
+  // Pin the provider so these assertions never depend on whether a model
+  // backend happens to be reachable from the machine running the tests.
+  setAnswerProvider(hardcodedAnswerProvider);
   useWorkspaceStore.getState().resetWorkspace();
 });
 
@@ -37,6 +45,60 @@ describe("workspace store", () => {
     expect(state.messages[turn.responseId].content).toContain(
       "Complex ideas rarely move in a straight line",
     );
+  });
+
+  it("commits streamed deltas in order while the answer is still generating", async () => {
+    setAnswerProvider({
+      id: "ollama",
+      isAvailable: async () => true,
+      generate: async (_request, onDelta) => {
+        for (const part of ["One. ", "Two. ", "Three."]) {
+          onDelta(part);
+          await new Promise((resolve) =>
+            globalThis.setTimeout(resolve, STREAM_FLUSH_WAIT_MS),
+          );
+        }
+        return "One. Two. Three.";
+      },
+    });
+
+    const observed: string[] = [];
+    const unsubscribe = useWorkspaceStore.subscribe((state) => {
+      const turn = Object.values(state.turns)[0];
+      const response = turn ? state.messages[turn.responseId] : undefined;
+      if (response) {
+        observed.push(`${response.status}|${response.content}`);
+      }
+    });
+
+    const turnId = await useWorkspaceStore.getState().askRoot("Stream this.");
+    unsubscribe();
+
+    const turn = useWorkspaceStore.getState().turns[turnId!];
+    const response = useWorkspaceStore.getState().messages[turn.responseId];
+    expect(response.content).toBe("One. Two. Three.");
+    expect(response.status).toBe("complete");
+
+    // Partial text must be readable before the answer settles.
+    expect(observed).toContain("generating|One. ");
+    expect(observed.at(-1)).toBe("complete|One. Two. Three.");
+  });
+
+  it("marks the response as an error when the provider fails", async () => {
+    setAnswerProvider({
+      id: "remote",
+      isAvailable: async () => true,
+      generate: async () => {
+        throw new Error("The model service could not be reached.");
+      },
+    });
+
+    const turnId = await useWorkspaceStore.getState().askRoot("Fail this.");
+    const state = useWorkspaceStore.getState();
+    const response = state.messages[state.turns[turnId!].responseId];
+
+    expect(response.status).toBe("error");
+    expect(response.content).toBe("The model service could not be reached.");
   });
 
   it("creates independent recursive branches with anchored relationships", async () => {

@@ -1,4 +1,7 @@
+import { findDemoTurn } from "@/adapters/answers/demo-scenario";
+import { replayDelay } from "@/application/replay-timing";
 import type {
+  AnswerDeltaHandler,
   AnswerProvider,
   AnswerRequest,
 } from "@/application/answer-provider";
@@ -34,20 +37,79 @@ function shortenSelection(selection: string): string {
     : normalized;
 }
 
-export class HardcodedAnswerProvider implements AnswerProvider {
-  async generate({ context }: AnswerRequest): Promise<string> {
-    await new Promise((resolve) => globalThis.setTimeout(resolve, 260));
+function canonicalAnswer(context: AnswerRequest["context"]): string {
+  const selectedPassage = context.branchOrigin?.selectedPassage;
+  if (!selectedPassage) {
+    return ROOT_ANSWER;
+  }
 
-    const selectedPassage = context.branchOrigin?.selectedPassage;
-    if (!selectedPassage) {
-      return ROOT_ANSWER;
-    }
-
-    const depth = context.ancestors.length;
-    const body = BRANCH_ANSWERS[(depth - 1) % BRANCH_ANSWERS.length];
-    return `You branched from “${shortenSelection(selectedPassage)}”
+  const depth = context.ancestors.length;
+  const body = BRANCH_ANSWERS[(depth - 1) % BRANCH_ANSWERS.length];
+  return `You branched from “${shortenSelection(selectedPassage)}”
 
 ${body}`;
+}
+
+const WORDS_PER_CHUNK = 2;
+const CHUNK_DELAY_MS = 22;
+
+function delay(ms: number): Promise<void> {
+  return new Promise((resolve) => globalThis.setTimeout(resolve, ms));
+}
+
+const chunkDelay = () => replayDelay(CHUNK_DELAY_MS);
+
+/**
+ * Replays a recorded answer at reading pace, so a demo looks like live
+ * generation rather than text appearing all at once.
+ */
+async function streamRecordedAnswer(
+  answer: string,
+  onDelta: AnswerDeltaHandler,
+): Promise<string> {
+  const pieces = answer.split(/(\s+)/).filter(Boolean);
+
+  for (let index = 0; index < pieces.length; index += WORDS_PER_CHUNK * 2) {
+    onDelta(pieces.slice(index, index + WORDS_PER_CHUNK * 2).join(""));
+    await chunkDelay();
+  }
+
+  return answer;
+}
+
+/**
+ * The offline floor: used by tests, for demos, and whenever no model backend is
+ * reachable.
+ *
+ * A question recorded in the demo scenario is replayed token by token. Anything
+ * else falls back to generic placeholder prose emitted as a single delta, which
+ * keeps the unit and end-to-end suites deterministic.
+ */
+export class HardcodedAnswerProvider implements AnswerProvider {
+  readonly id = "hardcoded" as const;
+
+  async isAvailable(): Promise<boolean> {
+    return true;
+  }
+
+  async generate(
+    { context }: AnswerRequest,
+    onDelta: AnswerDeltaHandler,
+  ): Promise<string> {
+    const recorded = findDemoTurn(
+      context.currentQuestion,
+      context.branchOrigin?.selectedPassage,
+    );
+
+    if (recorded) {
+      await delay(320);
+      return streamRecordedAnswer(recorded.answer, onDelta);
+    }
+
+    await delay(260);
+    const answer = canonicalAnswer(context);
+    onDelta(answer);
+    return answer;
   }
 }
 

@@ -59,10 +59,6 @@ export function RootComposer() {
       <div className={styles.intro}>
         <p className={styles.eyebrow}>A conversation you can move through</p>
         <h1 id="empty-title">Start with one thought.</h1>
-        <p>
-          Ask anything, then highlight a phrase in the answer to grow a new
-          branch.
-        </p>
       </div>
 
       <form className={styles.composer} onSubmit={handleSubmit}>
@@ -84,9 +80,7 @@ export function RootComposer() {
         >
           <SendIcon />
         </button>
-        <span className={styles.keyHint}>Enter to ask · Shift Enter for line break</span>
       </form>
     </section>
   );
 }
-

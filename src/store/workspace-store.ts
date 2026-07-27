@@ -7,6 +7,8 @@ import type {
   CanvasPosition,
   GraphSnapshot,
   Message,
+  NodeConnection,
+  NodeConnectionAnchor,
   Relationship,
   SelectionAnchor,
   Turn,
@@ -31,6 +33,18 @@ interface WorkspaceActions {
   updateBranchQuestion: (question: string) => void;
   cancelBranchDraft: () => void;
   submitBranchDraft: () => Promise<string | null>;
+  createNodeConnection: (
+    sourceTurnId: string,
+    targetTurnId: string,
+    sourceAnchor?: NodeConnectionAnchor,
+    targetAnchor?: NodeConnectionAnchor,
+  ) => string | null;
+  toggleNodeConnection: (connectionId: string) => void;
+  updateNodeConnectionLabel: (
+    connectionId: string,
+    label: string,
+  ) => void;
+  deleteNodeConnection: (connectionId: string) => void;
   moveTurn: (turnId: string, position: CanvasPosition) => void;
   resetWorkspace: () => void;
 }
@@ -44,6 +58,7 @@ export interface WorkspaceState extends GraphSnapshot, WorkspaceActions {
 const EMPTY_GRAPH: GraphSnapshot = {
   messages: {},
   relationships: {},
+  connections: {},
   turns: {},
   turnOrder: [],
 };
@@ -122,7 +137,7 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => ({
     }));
 
     try {
-      const context = buildAnswerContext(get(), built.turn.id);
+      const context = buildAnswerContext(get(), built.turn.id, built.turn.id);
       if (!context) {
         throw new Error("The answer context could not be built.");
       }
@@ -236,7 +251,11 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => ({
     }));
 
     try {
-      const context = buildAnswerContext(get(), built.turn.id);
+      const context = buildAnswerContext(
+        get(),
+        built.turn.id,
+        sourceTurn.id,
+      );
       if (!context) {
         throw new Error("The answer context could not be built.");
       }
@@ -266,6 +285,100 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => ({
     }
 
     return built.turn.id;
+  },
+
+  createNodeConnection: (
+    sourceTurnId,
+    targetTurnId,
+    sourceAnchor,
+    targetAnchor,
+  ) => {
+    const state = get();
+    if (
+      sourceTurnId === targetTurnId ||
+      !state.turns[sourceTurnId] ||
+      !state.turns[targetTurnId] ||
+      Object.values(state.connections).some(
+        (connection) =>
+          connection.sourceTurnId === sourceTurnId &&
+          connection.targetTurnId === targetTurnId,
+      )
+    ) {
+      return null;
+    }
+
+    const connection: NodeConnection = {
+      id: createId("connection"),
+      sourceTurnId,
+      targetTurnId,
+      sourceAnchor,
+      targetAnchor,
+      contextActive: false,
+      createdAt: Date.now(),
+    };
+
+    set((current) => ({
+      connections: {
+        ...current.connections,
+        [connection.id]: connection,
+      },
+    }));
+    return connection.id;
+  },
+
+  toggleNodeConnection: (connectionId) => {
+    set((state) => {
+      const connection = state.connections[connectionId];
+      if (!connection) {
+        return state;
+      }
+
+      return {
+        connections: {
+          ...state.connections,
+          [connectionId]: {
+            ...connection,
+            contextActive: !connection.contextActive,
+          },
+        },
+      };
+    });
+  },
+
+  updateNodeConnectionLabel: (connectionId, label) => {
+    const cleanedLabel = label.replace(/\s+/g, " ").trim().slice(0, 80);
+    set((state) => {
+      const connection = state.connections[connectionId];
+      if (!connection) {
+        return state;
+      }
+
+      const updated = { ...connection };
+      if (cleanedLabel) {
+        updated.label = cleanedLabel;
+      } else {
+        delete updated.label;
+      }
+
+      return {
+        connections: {
+          ...state.connections,
+          [connectionId]: updated,
+        },
+      };
+    });
+  },
+
+  deleteNodeConnection: (connectionId) => {
+    set((state) => {
+      if (!state.connections[connectionId]) {
+        return state;
+      }
+
+      const connections = { ...state.connections };
+      delete connections[connectionId];
+      return { connections };
+    });
   },
 
   moveTurn: (turnId, position) => {

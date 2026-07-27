@@ -1,0 +1,222 @@
+.edgePath {
+  transition:
+    stroke 160ms ease,
+    stroke-opacity 160ms ease;
+}
+
+.edgeHitArea {
+  cursor: pointer;
+  pointer-events: stroke;
+}
+
+.edgeHitArea:focus-visible {
+  outline: none;
+  stroke: rgba(92, 111, 87, 0.14);
+}
+
+.labelAnchor {
+  position: absolute;
+  z-index: 4;
+  pointer-events: all;
+}
+
+.labelButton {
+  display: flex;
+  min-width: 24px;
+  min-height: 24px;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 0 7px;
+  border: 1px solid rgba(54, 61, 52, 0.16);
+  border-radius: 999px;
+  background: rgba(249, 250, 247, 0.96);
+  box-shadow: 0 3px 10px rgba(31, 35, 30, 0.09);
+  color: #8a9088;
+  cursor: pointer;
+  font-size: 9px;
+  font-weight: 650;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+  transition:
+    background-color 140ms ease,
+    border-color 140ms ease,
+    color 140ms ease,
+    transform 120ms var(--ease-out);
+}
+
+.labelButton[data-active="true"] {
+  border-color: rgba(85, 105, 81, 0.32);
+  background: #f4f8f1;
+  color: #53664f;
+}
+
+.labelButton:active {
+  transform: scale(0.97);
+}
+
+.labelButton:focus-visible {
+  outline: 3px solid rgba(92, 111, 87, 0.17);
+  outline-offset: 2px;
+}
+
+.positioner {
+  z-index: 70;
+}
+
+.editor {
+  width: min(300px, calc(100vw - 32px));
+  padding: 14px;
+  border: 1px solid rgba(31, 35, 30, 0.15);
+  border-radius: 15px;
+  outline: none;
+  background: rgba(255, 254, 251, 0.98);
+  box-shadow: var(--shadow-float);
+  transform-origin: var(--transform-origin);
+  backdrop-filter: blur(20px) saturate(150%);
+  transition:
+    opacity 160ms var(--ease-out),
+    transform 160ms var(--ease-out);
+}
+
+.editor[data-starting-style],
+.editor[data-ending-style] {
+  opacity: 0;
+  transform: scale(0.97) translateY(3px);
+}
+
+.editorHeading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.editorHeading h2 {
+  margin: 0;
+  color: #30352f;
+  font-size: 12px;
+  font-weight: 690;
+}
+
+.editorHeading p {
+  margin: 3px 0 0;
+  color: #899087;
+  font-size: 9px;
+}
+
+.closeButton {
+  display: grid;
+  width: 24px;
+  height: 24px;
+  place-items: center;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: #8e958c;
+  cursor: pointer;
+  font-size: 17px;
+  line-height: 1;
+}
+
+.editor form {
+  margin-top: 13px;
+}
+
+.editor label {
+  display: block;
+  margin-bottom: 6px;
+  color: #777e75;
+  font-size: 9px;
+  font-weight: 680;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.editor input {
+  width: 100%;
+  height: 36px;
+  padding: 0 10px;
+  border: 1px solid rgba(31, 35, 30, 0.14);
+  border-radius: 10px;
+  outline: none;
+  background: white;
+  color: var(--ink);
+  font: inherit;
+  font-size: 12px;
+  transition:
+    border-color 150ms ease,
+    box-shadow 150ms var(--ease-out);
+}
+
+.editor input:focus {
+  border-color: rgba(84, 105, 80, 0.45);
+  box-shadow: 0 0 0 3px rgba(84, 105, 80, 0.09);
+}
+
+.editor input::placeholder {
+  color: #a5aaa2;
+}
+
+.editorActions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.editorActions button {
+  min-height: 31px;
+  padding: 0 10px;
+  border-radius: 8px;
+  cursor: pointer;
+  font-size: 10px;
+  font-weight: 650;
+  transition:
+    background-color 140ms ease,
+    transform 120ms var(--ease-out);
+}
+
+.editorActions button:active {
+  transform: scale(0.97);
+}
+
+.deleteButton {
+  border: 0;
+  background: transparent;
+  color: #a05f59;
+}
+
+.saveButton {
+  border: 0;
+  background: #30352f;
+  color: white;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .labelButton:hover {
+    border-color: rgba(54, 61, 52, 0.28);
+    color: #555e53;
+  }
+
+  .closeButton:hover,
+  .deleteButton:hover {
+    background: rgba(31, 35, 30, 0.055);
+  }
+
+  .saveButton:hover {
+    background: #222721;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .editor {
+    transition: opacity 120ms ease;
+  }
+
+  .editor[data-starting-style],
+  .editor[data-ending-style] {
+    transform: none;
+  }
+}

@@ -64,8 +64,27 @@ export interface BranchDraft {
 export interface GraphSnapshot {
   messages: Record<string, Message>;
   relationships: Record<string, Relationship>;
+  connections: Record<string, NodeConnection>;
   turns: Record<string, Turn>;
   turnOrder: string[];
+}
+
+export type ConnectionSide = "left" | "right" | "top" | "bottom";
+
+export interface NodeConnectionAnchor {
+  side: ConnectionSide;
+  offset: number;
+}
+
+export interface NodeConnection {
+  id: string;
+  sourceTurnId: string;
+  targetTurnId: string;
+  sourceAnchor?: NodeConnectionAnchor;
+  targetAnchor?: NodeConnectionAnchor;
+  label?: string;
+  contextActive: boolean;
+  createdAt: number;
 }
 
 export interface AnswerContextTurn {
@@ -79,9 +98,23 @@ export interface BranchOriginContext {
   sourceResponseId: string;
 }
 
+export interface ContextConnection {
+  connectionId: string;
+  sourceTurnId: string;
+  targetTurnId: string;
+  label?: string;
+}
+
+export interface LinkedContext {
+  turns: AnswerContextTurn[];
+  connections: ContextConnection[];
+  truncated: boolean;
+}
+
 export interface AnswerRequestContext {
   turnId: string;
   currentQuestion: string;
   ancestors: AnswerContextTurn[];
   branchOrigin?: BranchOriginContext;
+  linkedContext: LinkedContext;
 }

@@ -1,9 +1,13 @@
 import { describe, expect, it } from "vitest";
 
-import { buildAnswerContext } from "@/domain/graph/context";
+import {
+  buildAnswerContext,
+  MAX_LINKED_CONTEXT_TURNS,
+} from "@/domain/graph/context";
 import type {
   GraphSnapshot,
   Message,
+  NodeConnection,
   Relationship,
   Turn,
 } from "@/domain/graph/types";
@@ -47,9 +51,27 @@ function branch(
   };
 }
 
+function connection(
+  id: string,
+  sourceTurnId: string,
+  targetTurnId: string,
+  contextActive = true,
+  label?: string,
+): NodeConnection {
+  return {
+    id,
+    sourceTurnId,
+    targetTurnId,
+    contextActive,
+    createdAt: Number(id.replace(/\D/g, "")) || 0,
+    ...(label ? { label } : {}),
+  };
+}
+
 function snapshot(
   turnIds: string[],
   relationships: Relationship[] = [],
+  connections: NodeConnection[] = [],
 ): GraphSnapshot {
   const turns = Object.fromEntries(
     turnIds.map((id, depth) => [id, turn(id, depth)]),
@@ -68,6 +90,9 @@ function snapshot(
     relationships: Object.fromEntries(
       relationships.map((relationship) => [relationship.id, relationship]),
     ),
+    connections: Object.fromEntries(
+      connections.map((item) => [item.id, item]),
+    ),
   };
 }
 
@@ -77,6 +102,11 @@ describe("buildAnswerContext", () => {
       turnId: "root",
       currentQuestion: "Question root",
       ancestors: [],
+      linkedContext: {
+        turns: [],
+        connections: [],
+        truncated: false,
+      },
     });
   });
 
@@ -100,6 +130,7 @@ describe("buildAnswerContext", () => {
         response: "Answer root",
       },
     ]);
+    expect(context?.linkedContext.turns).toEqual([]);
   });
 
   it("returns an ordered root-to-parent path and excludes siblings", () => {
@@ -139,7 +170,76 @@ describe("buildAnswerContext", () => {
         selectedPassage: "orphaned quote",
         sourceResponseId: "r-missing",
       },
+      linkedContext: {
+        turns: [],
+        connections: [],
+        truncated: false,
+      },
     });
     expect(buildAnswerContext(graph, "missing")).toBeNull();
+  });
+
+  it("recursively follows active outgoing connections in breadth-first order", () => {
+    const graph = snapshot(
+      ["root", "first", "second", "deep", "inactive", "incoming"],
+      [],
+      [
+        connection("c-1", "root", "first", true, "supports"),
+        connection("c-2", "root", "second"),
+        connection("c-3", "first", "deep", true, "leads to"),
+        connection("c-4", "root", "inactive", false),
+        connection("c-5", "incoming", "root"),
+      ],
+    );
+
+    const context = buildAnswerContext(graph, "root");
+    expect(context?.linkedContext.turns.map(({ turnId }) => turnId)).toEqual([
+      "first",
+      "second",
+      "deep",
+    ]);
+    expect(context?.linkedContext.connections.map(({ label }) => label)).toEqual(
+      ["supports", undefined, "leads to"],
+    );
+    expect(context?.linkedContext.turns.map(({ turnId }) => turnId)).not.toEqual(
+      expect.arrayContaining(["inactive", "incoming"]),
+    );
+  });
+
+  it("deduplicates cycles and turns already present in ancestor context", () => {
+    const graph = snapshot(
+      ["root", "child", "linked"],
+      [branch("b-1", "root", "child", "selected words")],
+      [
+        connection("c-1", "root", "linked"),
+        connection("c-2", "linked", "root"),
+        connection("c-3", "linked", "child"),
+      ],
+    );
+
+    const context = buildAnswerContext(graph, "child", "root");
+    expect(context?.linkedContext.turns.map(({ turnId }) => turnId)).toEqual([
+      "linked",
+    ]);
+    expect(context?.linkedContext.truncated).toBe(false);
+  });
+
+  it("limits linked turns and reports truncation", () => {
+    const turnIds = Array.from({ length: 14 }, (_, index) => `turn-${index}`);
+    const connections = turnIds.slice(0, -1).map((sourceId, index) =>
+      connection(`c-${index + 1}`, sourceId, turnIds[index + 1]),
+    );
+
+    const context = buildAnswerContext(
+      snapshot(turnIds, [], connections),
+      "turn-0",
+    );
+    expect(context?.linkedContext.turns).toHaveLength(
+      MAX_LINKED_CONTEXT_TURNS,
+    );
+    expect(context?.linkedContext.truncated).toBe(true);
+    expect(
+      context?.linkedContext.turns.at(-1)?.turnId,
+    ).toBe(`turn-${MAX_LINKED_CONTEXT_TURNS}`);
   });
 });

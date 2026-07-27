@@ -105,4 +105,66 @@ describe("workspace store", () => {
       ),
     ).toHaveLength(2);
   });
+
+  it("creates, toggles, labels, and deletes directional node connections", async () => {
+    const rootTurnId = await useWorkspaceStore
+      .getState()
+      .askRoot("Connect these ideas.");
+    const rootState = useWorkspaceStore.getState();
+    const rootTurn = rootState.turns[rootTurnId!];
+    const rootResponse = rootState.messages[rootTurn.responseId];
+    const quote = "local context anchor";
+    const startOffset = rootResponse.content.indexOf(quote);
+
+    useWorkspaceStore.getState().openBranchDraft(
+      rootTurn.id,
+      {
+        sourceResponseId: rootResponse.id,
+        startOffset,
+        endOffset: startOffset + quote.length,
+        exactQuote: quote,
+      },
+      ANCHOR_RECT,
+    );
+    useWorkspaceStore
+      .getState()
+      .updateBranchQuestion("What does this connect to?");
+    const childTurnId = await useWorkspaceStore
+      .getState()
+      .submitBranchDraft();
+
+    const store = useWorkspaceStore.getState();
+    const connectionId = store.createNodeConnection(
+      rootTurn.id,
+      childTurnId!,
+      { side: "bottom", offset: 0.72 },
+      { side: "top", offset: 0.31 },
+    );
+    expect(connectionId).toBeTruthy();
+    expect(
+      store.createNodeConnection(rootTurn.id, childTurnId!),
+    ).toBeNull();
+    expect(store.createNodeConnection(rootTurn.id, rootTurn.id)).toBeNull();
+
+    useWorkspaceStore
+      .getState()
+      .updateNodeConnectionLabel(connectionId!, "  supports   this  ");
+    useWorkspaceStore.getState().toggleNodeConnection(connectionId!);
+
+    let connection = useWorkspaceStore.getState().connections[connectionId!];
+    expect(connection.sourceAnchor).toEqual({
+      side: "bottom",
+      offset: 0.72,
+    });
+    expect(connection.targetAnchor).toEqual({
+      side: "top",
+      offset: 0.31,
+    });
+    expect(connection.label).toBe("supports this");
+    expect(connection.contextActive).toBe(true);
+
+    useWorkspaceStore.getState().deleteNodeConnection(connectionId!);
+    connection = useWorkspaceStore.getState().connections[connectionId!];
+    expect(connection).toBeUndefined();
+  });
 });

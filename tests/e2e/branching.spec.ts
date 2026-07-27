@@ -170,10 +170,223 @@ test("opens a branch composer after a real mouse text selection", async ({
   await expect(page.getByTestId("branch-composer")).toBeVisible();
 });
 
+test("routes branch endpoints to the nearest horizontal or vertical sides", async ({
+  page,
+}) => {
+  await page.goto("/");
+  const rootInput = page.getByTestId("root-input");
+  await rootInput.fill("Show me a branch that can move.");
+  await rootInput.press("Enter");
+
+  const rootCard = page.locator("[data-testid^='turn-card-']").first();
+  const rootResponse = rootCard.locator("[data-response-body]");
+  await expect(rootResponse).toContainText("local context anchor");
+  await selectPhrase(page, rootResponse, "local context anchor");
+  await submitBranch(page, "Move this branch around.");
+
+  const cards = page.locator("[data-testid^='turn-card-']");
+  await expect(cards).toHaveCount(2);
+  const childCard = cards.nth(1);
+  await expect(
+    rootCard.locator(
+      "[data-testid^='branch-source-right-'][data-active='true']",
+    ),
+  ).toHaveCount(1);
+  await expect(
+    childCard.locator(
+      "[data-testid^='branch-target-left-'][data-active='true']",
+    ),
+  ).toHaveCount(1);
+
+  const rootBox = await rootCard.boundingBox();
+  const childBox = await childCard.boundingBox();
+  const childHeader = await childCard
+    .locator(".turn-drag-handle")
+    .boundingBox();
+  if (!rootBox || !childBox || !childHeader) {
+    throw new Error("Could not measure turn cards for dragging.");
+  }
+
+  const startX = childHeader.x + childHeader.width / 2;
+  const startY = childHeader.y + childHeader.height / 2;
+  const endX = Math.max(32, rootBox.x - childBox.width / 2);
+
+  await page.mouse.move(startX, startY);
+  await page.mouse.down();
+  await page.mouse.move(endX, startY, { steps: 18 });
+  await page.mouse.up();
+
+  await expect(
+    rootCard.locator(
+      "[data-testid^='branch-source-left-'][data-active='true']",
+    ),
+  ).toHaveCount(1);
+  await expect(
+    childCard.locator(
+      "[data-testid^='branch-target-right-'][data-active='true']",
+    ),
+  ).toHaveCount(1);
+
+  const rootBoxAfterHorizontalMove = await rootCard.boundingBox();
+  const childHeaderForDownMove = await childCard
+    .locator(".turn-drag-handle")
+    .boundingBox();
+  if (!rootBoxAfterHorizontalMove || !childHeaderForDownMove) {
+    throw new Error("Could not measure turn cards for vertical dragging.");
+  }
+
+  await page.mouse.move(
+    childHeaderForDownMove.x + childHeaderForDownMove.width / 2,
+    childHeaderForDownMove.y + childHeaderForDownMove.height / 2,
+  );
+  await page.mouse.down();
+  await page.mouse.move(
+    rootBoxAfterHorizontalMove.x + rootBoxAfterHorizontalMove.width / 2,
+    Math.min(
+      900,
+      rootBoxAfterHorizontalMove.y +
+        rootBoxAfterHorizontalMove.height +
+        180,
+    ),
+    { steps: 18 },
+  );
+  await page.mouse.up();
+
+  await expect(
+    rootCard.locator(
+      "[data-testid^='branch-source-bottom-'][data-active='true']",
+    ),
+  ).toHaveCount(1);
+  await expect(
+    childCard.locator(
+      "[data-testid^='branch-target-top-'][data-active='true']",
+    ),
+  ).toHaveCount(1);
+
+  const rootBoxAfterDownMove = await rootCard.boundingBox();
+  const childHeaderForUpMove = await childCard
+    .locator(".turn-drag-handle")
+    .boundingBox();
+  if (!rootBoxAfterDownMove || !childHeaderForUpMove) {
+    throw new Error("Could not measure turn cards for upward dragging.");
+  }
+
+  await page.mouse.move(
+    childHeaderForUpMove.x + childHeaderForUpMove.width / 2,
+    childHeaderForUpMove.y + childHeaderForUpMove.height / 2,
+  );
+  await page.mouse.down();
+  await page.mouse.move(
+    rootBoxAfterDownMove.x + rootBoxAfterDownMove.width / 2,
+    60,
+    { steps: 24 },
+  );
+  await page.mouse.up();
+
+  await expect(
+    rootCard.locator(
+      "[data-testid^='branch-source-top-'][data-active='true']",
+    ),
+  ).toHaveCount(1);
+  await expect(
+    childCard.locator(
+      "[data-testid^='branch-target-bottom-'][data-active='true']",
+    ),
+  ).toHaveCount(1);
+});
+
 async function submitBranch(page: Page, question: string) {
   const input = page.getByTestId("branch-input");
   await input.fill(question);
   await input.press("Enter");
+}
+
+async function dragConnection(
+  page: Page,
+  sourceCard: Locator,
+  targetCard: Locator,
+) {
+  const source = sourceCard.locator(
+    "[data-testid^='connection-zone-right-']",
+  );
+  const target = targetCard.locator(
+    "[data-testid^='connection-zone-left-']",
+  );
+  await expect(source).toBeVisible();
+  await expect(target).toBeVisible();
+  await source.hover();
+  await expect(
+    sourceCard.locator("[data-testid^='connection-outline-']"),
+  ).toHaveAttribute("data-active", "true");
+  const sourceBox = await source.boundingBox();
+  const targetBox = await target.boundingBox();
+  if (!sourceBox || !targetBox) {
+    throw new Error("Could not measure card connection edges.");
+  }
+
+  await page.mouse.move(
+    sourceBox.x + sourceBox.width / 2,
+    sourceBox.y + sourceBox.height * 0.32,
+  );
+  await page.mouse.down();
+  await expect(page.getByTestId("connection-preview")).toBeVisible();
+  await page.mouse.move(
+    targetBox.x + targetBox.width / 2,
+    targetBox.y + targetBox.height * 0.68,
+    { steps: 20 },
+  );
+  await expect(
+    targetCard.locator("[data-testid^='connection-outline-']"),
+  ).toHaveAttribute("data-active", "true");
+  await page.mouse.up();
+
+  return {
+    sourcePoint: {
+      x: sourceBox.x + sourceBox.width / 2,
+      y: sourceBox.y + sourceBox.height * 0.32,
+    },
+    targetPoint: {
+      x: targetBox.x + targetBox.width / 2,
+      y: targetBox.y + targetBox.height * 0.68,
+    },
+  };
+}
+
+async function clickConnectionLine(page: Page) {
+  const point = await page
+    .locator("[data-testid^='manual-edge-hit-']")
+    .evaluate((element) => {
+      const path = element as SVGPathElement;
+      const localPoint = path.getPointAtLength(path.getTotalLength() * 0.12);
+      const matrix = path.getScreenCTM();
+      if (!matrix) {
+        throw new Error("Connection path has no screen transform.");
+      }
+
+      const screenPoint = new DOMPoint(localPoint.x, localPoint.y).matrixTransform(
+        matrix,
+      );
+      const hitTarget = document.elementFromPoint(
+        screenPoint.x,
+        screenPoint.y,
+      );
+      return {
+        x: screenPoint.x,
+        y: screenPoint.y,
+        hitTestId:
+          hitTarget instanceof Element
+            ? hitTarget.getAttribute("data-testid") ??
+              `${hitTarget.tagName}.${hitTarget.getAttribute("class") ?? ""}:${
+                hitTarget === path ? "same" : "other"
+              }:${hitTarget.getAttribute("d") ?? ""}`
+            : "none",
+      };
+    });
+
+  if (!point.hitTestId.includes("manual-edge-hit")) {
+    throw new Error(`Connection hit area missed: ${point.hitTestId}`);
+  }
+  await page.mouse.click(point.x, point.y);
 }
 
 test("builds independent branches and a branch of a branch", async ({
@@ -264,4 +477,152 @@ test("builds independent branches and a branch of a branch", async ({
   ).toHaveCount(0);
   expect(browserErrors).toEqual([]);
   await page.screenshot({ path: "test-results/v1-branching-graph.png" });
+});
+
+test("creates, labels, activates, and deletes a manual connection", async ({
+  page,
+}) => {
+  await page.goto("/");
+  const rootInput = page.getByTestId("root-input");
+  await rootInput.fill("How do these ideas relate?");
+  await rootInput.press("Enter");
+
+  const rootCard = page.locator("[data-testid^='turn-card-']").first();
+  const rootResponse = rootCard.locator("[data-response-body]");
+  await expect(rootResponse).toContainText("local context anchor");
+  await selectPhrase(page, rootResponse, "local context anchor");
+  await submitBranch(page, "What is connected to this idea?");
+
+  const cards = page.locator("[data-testid^='turn-card-']");
+  await expect(cards).toHaveCount(2);
+  const childCard = cards.nth(1);
+  const connectionPoints = await dragConnection(page, rootCard, childCard);
+
+  const manualEdge = page.locator(
+    "[data-testid^='manual-edge-']:not([data-testid^='manual-edge-hit-'])",
+  );
+  await expect(manualEdge).toHaveCount(1);
+  await expect(manualEdge).toHaveAttribute("data-context-active", "false");
+  await expect
+    .poll(async () => {
+      const sourceAnchor = await rootCard
+        .locator("[data-testid^='connection-source-']")
+        .boundingBox();
+      const targetAnchor = await childCard
+        .locator("[data-testid^='connection-target-']")
+        .boundingBox();
+      if (!sourceAnchor || !targetAnchor) {
+        return Number.POSITIVE_INFINITY;
+      }
+
+      return Math.max(
+        Math.abs(
+          sourceAnchor.x +
+            sourceAnchor.width / 2 -
+            connectionPoints.sourcePoint.x,
+        ),
+        Math.abs(
+          sourceAnchor.y +
+            sourceAnchor.height / 2 -
+            connectionPoints.sourcePoint.y,
+        ),
+        Math.abs(
+          targetAnchor.x +
+            targetAnchor.width / 2 -
+            connectionPoints.targetPoint.x,
+        ),
+        Math.abs(
+          targetAnchor.y +
+            targetAnchor.height / 2 -
+            connectionPoints.targetPoint.y,
+        ),
+      );
+    })
+    .toBeLessThan(3);
+
+  const rootBoxForManualRoute = await rootCard.boundingBox();
+  const childHeaderForManualRoute = await childCard
+    .locator(".turn-drag-handle")
+    .boundingBox();
+  if (!rootBoxForManualRoute || !childHeaderForManualRoute) {
+    throw new Error("Could not measure cards for manual edge routing.");
+  }
+
+  await page.mouse.move(
+    childHeaderForManualRoute.x + childHeaderForManualRoute.width / 2,
+    childHeaderForManualRoute.y + childHeaderForManualRoute.height / 2,
+  );
+  await page.mouse.down();
+  await page.mouse.move(
+    rootBoxForManualRoute.x + rootBoxForManualRoute.width / 2,
+    Math.min(
+      900,
+      rootBoxForManualRoute.y + rootBoxForManualRoute.height + 180,
+    ),
+    { steps: 18 },
+  );
+  await page.mouse.up();
+
+  await expect(
+    rootCard.locator("[data-testid^='connection-source-']"),
+  ).toHaveAttribute("data-side", "bottom");
+  await expect(
+    childCard.locator("[data-testid^='connection-target-']"),
+  ).toHaveAttribute("data-side", "top");
+
+  const rootBoxForReset = await rootCard.boundingBox();
+  const childHeaderForReset = await childCard
+    .locator(".turn-drag-handle")
+    .boundingBox();
+  if (!rootBoxForReset || !childHeaderForReset) {
+    throw new Error("Could not restore cards after manual edge routing.");
+  }
+
+  await page.mouse.move(
+    childHeaderForReset.x + childHeaderForReset.width / 2,
+    childHeaderForReset.y + childHeaderForReset.height / 2,
+  );
+  await page.mouse.down();
+  await page.mouse.move(
+    Math.min(1320, rootBoxForReset.x + rootBoxForReset.width + 330),
+    rootBoxForReset.y + 34,
+    { steps: 18 },
+  );
+  await page.mouse.up();
+
+  await expect(
+    rootCard.locator("[data-testid^='connection-source-']"),
+  ).toHaveAttribute("data-side", "right");
+  await expect(
+    childCard.locator("[data-testid^='connection-target-']"),
+  ).toHaveAttribute("data-side", "left");
+
+  await rootCard.getByText("Context", { exact: true }).click();
+  await expect(rootCard.getByText("No active linked context")).toBeVisible();
+  await rootCard.getByText("Context", { exact: true }).click();
+
+  const edgeEditorButton = page.locator(
+    "[data-testid^='connection-editor-']",
+  );
+  await edgeEditorButton.click();
+  await page.getByTestId("connection-label-input").fill("supports");
+  await page.getByRole("button", { name: "Save label" }).click();
+  await expect(edgeEditorButton).toContainText("supports");
+
+  await clickConnectionLine(page);
+  await expect(manualEdge).toHaveAttribute("data-context-active", "true");
+
+  await rootCard.getByText("Context", { exact: true }).click();
+  const contextInspector = rootCard.locator(
+    "[data-testid^='context-inspector-']",
+  );
+  await expect(contextInspector).toContainText("In context");
+  await expect(contextInspector).toContainText(
+    "What is connected to this idea?",
+  );
+  await rootCard.getByText("Context", { exact: true }).click();
+
+  await edgeEditorButton.click();
+  await page.getByRole("button", { name: "Delete" }).click();
+  await expect(manualEdge).toHaveCount(0);
 });

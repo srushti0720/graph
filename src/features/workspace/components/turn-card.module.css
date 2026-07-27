@@ -262,6 +262,92 @@
   -webkit-line-clamp: 3;
 }
 
+.connectionList {
+  display: grid;
+  gap: 7px;
+  margin: 7px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.connectionList li {
+  display: grid;
+  grid-template-columns: 7px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 6px;
+}
+
+.connectionList i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #b6bbb3;
+}
+
+.connectionList i[data-active="true"] {
+  background: #667b60;
+  box-shadow: 0 0 0 3px rgba(102, 123, 96, 0.1);
+}
+
+.connectionList span {
+  overflow: hidden;
+  color: #484e46;
+  font-size: 10px;
+  letter-spacing: 0;
+  text-overflow: ellipsis;
+  text-transform: none;
+  white-space: nowrap;
+}
+
+.connectionList em {
+  color: #8d938b;
+  font-size: 8px;
+  font-style: normal;
+}
+
+.truncatedNotice {
+  color: #8c6c4f;
+  font-weight: 620;
+}
+
+.contextConnectionPath {
+  display: grid;
+  gap: 5px;
+  margin: 10px 0 0;
+  padding: 8px 9px;
+  border-radius: 9px;
+  background: #f0f3ed;
+  list-style: none;
+}
+
+.contextConnectionPath li {
+  display: grid;
+  grid-template-columns: auto auto minmax(0, 1fr);
+  align-items: center;
+  gap: 5px;
+}
+
+.contextConnectionPath span {
+  color: #63705f;
+  font-size: 8px;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.contextConnectionPath i {
+  color: #9ba198;
+  font-style: normal;
+}
+
+.contextConnectionPath strong {
+  overflow: hidden;
+  color: #596056;
+  font-size: 8px;
+  font-weight: 560;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .targetHandle,
 .sourceHandle {
   width: 10px;
@@ -272,16 +358,126 @@
 }
 
 .targetHandle {
-  top: 44px;
-  left: -6px;
   background: #b5bbb2;
 }
 
 .sourceHandle {
-  right: -6px;
   transition:
-    top 180ms var(--ease-in-out),
+    opacity 100ms ease,
     transform 120ms var(--ease-out);
+}
+
+.targetHandle[data-side="left"],
+.targetHandle[data-side="right"] {
+  top: 44px;
+}
+
+.targetHandle[data-side="left"],
+.sourceHandle[data-side="left"] {
+  left: -6px;
+}
+
+.targetHandle[data-side="right"],
+.sourceHandle[data-side="right"] {
+  right: -6px;
+}
+
+.targetHandle[data-side="top"],
+.targetHandle[data-side="bottom"] {
+  left: 50%;
+}
+
+.targetHandle[data-side="top"],
+.sourceHandle[data-side="top"] {
+  top: -6px;
+}
+
+.targetHandle[data-side="bottom"],
+.sourceHandle[data-side="bottom"] {
+  bottom: -6px;
+}
+
+.targetHandle[data-active="false"],
+.sourceHandle[data-active="false"] {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.connectionOutline {
+  position: absolute;
+  z-index: 4;
+  inset: -2px;
+  border: 2px solid rgba(126, 136, 123, 0.72);
+  border-radius: 24px;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 110ms ease;
+}
+
+.connectionOutline[data-active="true"] {
+  opacity: 1;
+}
+
+.connectionZone {
+  position: absolute;
+  z-index: 5;
+  cursor: crosshair;
+  touch-action: none;
+}
+
+.connectionZone[data-side="left"],
+.connectionZone[data-side="right"] {
+  top: 12px;
+  bottom: 12px;
+  width: 14px;
+}
+
+.connectionZone[data-side="left"] {
+  left: -7px;
+}
+
+.connectionZone[data-side="right"] {
+  right: -7px;
+}
+
+.connectionZone[data-side="top"],
+.connectionZone[data-side="bottom"] {
+  right: 12px;
+  left: 12px;
+  height: 14px;
+}
+
+.connectionZone[data-side="top"] {
+  top: -7px;
+}
+
+.connectionZone[data-side="bottom"] {
+  bottom: -7px;
+}
+
+.manualAnchorHandle {
+  width: 1px;
+  height: 1px;
+  border: 0;
+  background: transparent;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.manualAnchorHandle[data-side="left"] {
+  left: -0.5px;
+}
+
+.manualAnchorHandle[data-side="right"] {
+  right: -0.5px;
+}
+
+.manualAnchorHandle[data-side="top"] {
+  top: -0.5px;
+}
+
+.manualAnchorHandle[data-side="bottom"] {
+  bottom: -0.5px;
 }
 
 @keyframes pulse {
@@ -306,4 +502,5 @@
   .card:hover {
     border-color: rgba(31, 35, 30, 0.2);
   }
+
 }

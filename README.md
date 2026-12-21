@@ -1,3 +1,6 @@
+View demo at: https://graph-six-ruddy.vercel.app/
+Configure Ollama to use: 
+
 # graph
 
 graph native infinite canvas for LLM workflows as Dynamic Directed Acyclic Graphs + buildable context & relationships
